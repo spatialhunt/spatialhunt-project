@@ -11,6 +11,17 @@ const globalForPrisma = global as unknown as {
   pgPool: pg.Pool | undefined;
 };
 
+// Hosted poolers (Supabase) and some networks drop idle connections without telling us.
+// A short idle timeout discards a connection before it can go stale, and keep-alive
+// helps notice a dead one. No `min`: nothing is held open between requests.
+const POOL_TUNING = {
+  max: 5,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 15_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+};
+
 function getPool(): pg.Pool {
   if (globalForPrisma.pgPool) return globalForPrisma.pgPool;
 
@@ -26,6 +37,7 @@ function getPool(): pg.Pool {
   // Supabase connection pooler (pooler.supabase.com) uses PgBouncer on port 6543.
   // The username in the pooler URL is "postgres.PROJECT_REF" — pg's URL parser
   // can misread the dot as a hostname separator, so we parse params explicitly.
+  // PgBouncer in transaction mode doesn't support prepared statements.
   if (url.includes("pooler.supabase.com")) {
     const parsed = new URL(url);
     pool = new pg.Pool({
@@ -35,10 +47,7 @@ function getPool(): pg.Pool {
       port:     parsed.port ? parseInt(parsed.port, 10) : 6543,
       database: parsed.pathname.replace(/^\//, "") || "postgres",
       ssl:      { rejectUnauthorized: false },
-      // PgBouncer in transaction mode doesn't support prepared statements
-      max:               10,
-      min:               1,        // keep at least one connection warm at all times
-      idleTimeoutMillis: 300_000,  // 5 min — avoid paying handshake cost between normal clicks
+      ...POOL_TUNING,
     });
   } else {
     // Direct connection (local dev or non-Supabase)
@@ -48,21 +57,61 @@ function getPool(): pg.Pool {
         process.env.NODE_ENV === "production"
           ? { rejectUnauthorized: false }
           : false,
-      max:               10,
-      min:               1,
-      idleTimeoutMillis: 300_000,
+      ...POOL_TUNING,
     });
   }
 
+  // A dying idle connection must not crash the server; pg drops it from the pool.
+  pool.on("error", (err) => {
+    console.error("[pg pool] idle connection error:", err.message);
+  });
+
   globalForPrisma.pgPool = pool;
   return pool;
+}
+
+// ─── One retry for reads that hit a dropped connection ───────────────────────
+const READ_OPERATIONS = new Set([
+  "findUnique",
+  "findUniqueOrThrow",
+  "findFirst",
+  "findFirstOrThrow",
+  "findMany",
+  "count",
+  "aggregate",
+  "groupBy",
+]);
+
+function isDroppedConnection(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  const text = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  return (
+    code === "P1017" ||
+    /Connection terminated|ECONNRESET|EPIPE|Connection ended|terminating connection/i.test(text)
+  );
 }
 
 function getPrisma(): PrismaClient {
   if (globalForPrisma.prisma) return globalForPrisma.prisma;
 
   const adapter = new PrismaPg(getPool());
-  const client  = new PrismaClient({ adapter });
+  const base = new PrismaClient({ adapter });
+
+  const client = base.$extends({
+    query: {
+      async $allOperations({ operation, args, query }) {
+        try {
+          return await query(args);
+        } catch (err) {
+          if (READ_OPERATIONS.has(operation) && isDroppedConnection(err)) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            return query(args);
+          }
+          throw err;
+        }
+      },
+    },
+  }) as unknown as PrismaClient;
 
   globalForPrisma.prisma = client;
   return client;
@@ -71,6 +120,11 @@ function getPrisma(): PrismaClient {
 // ─── Exported accessor ───────────────────────────────────────────────────────
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
   get(_target, prop) {
-    return (getPrisma() as unknown as Record<string | symbol, unknown>)[prop];
+    const client = getPrisma() as unknown as Record<string | symbol, unknown>;
+    const value = client[prop];
+    // Bind methods ($transaction, $connect, ...) to the real client, not the proxy.
+    return typeof value === "function"
+      ? (value as (...args: unknown[]) => unknown).bind(client)
+      : value;
   },
 });

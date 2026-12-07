@@ -84,26 +84,11 @@ export default function Showcase() {
           </div>
 
           {/* Social proof */}
-          <div className="mt-5 flex items-center gap-3">
-            <div className="flex -space-x-2">
-              {["/pic1.svg", "/pic2.svg", "/pic3.svg"].map((s, i) => (
-                <img
-                  key={i}
-                  src={s}
-                  alt="user"
-                  width={34}
-                  height={34}
-                  className="rounded-full border-2 border-white shadow-sm"
-                  loading="lazy"
-                />
-              ))}
-            </div>
-            <p className="text-sm text-[#666]">
-              Join <span className="font-bold text-[#1E5A4F]">2,000+</span> happy renters &amp; landlords
-            </p>
+         {/* Real figure from the Phase 1 test */}
+          <p className="mt-5 text-sm text-[#666]">
+           <span className="font-bold text-[#1E5A4F]">24 of 25</span> early testers said they would recommend SpatialHunt
+          </p>
           </div>
-        </div>
-
         {/* ── RIGHT: auto-sliding image carousel ────────────────────────── */}
         <div className="relative w-full overflow-hidden rounded-2xl shadow-xl md:w-[46%]">
           <div className="relative h-70 w-full sm:h-85 md:h-95 lg:h-110">

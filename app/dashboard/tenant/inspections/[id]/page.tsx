@@ -1,204 +1,134 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import TenantDashboardLayout from "@/component/layout/TenantDashboardLayout";
 import { LoadingState, NotFoundState } from "@/component/shared/AppStates";
+import { ConfirmationModal } from "@/component/shared/ConfirmationModal";
+import { LoadError } from "@/component/shared/LoadError";
+import { Button, PageHeader, Surface } from "@/component/ui/Primitives";
 import { InspectionStatusBadge } from "@/component/verification/StatusBadges";
-import { Button, Input, PageHeader, Surface } from "@/component/ui/Primitives";
-import { MOCK_BOOKINGS } from "@/mocks";
+import { describeApiError } from "@/lib/form-helpers";
+import { ApiError } from "@/lib/services/http";
 import { inspectionService } from "@/lib/services/inspection.service";
-import type { Booking, BookingStatus } from "@/lib/types";
+import { formatDateTime } from "@/lib/time";
+import { useLoad } from "@/lib/use-load";
 
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("en-NG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const NEXT_STEP: Record<string, string> = {
+  REQUESTED: "Waiting for the landlord to accept or decline. You'll get a notification.",
+  RESCHEDULED: "Waiting for the landlord to accept or decline. You'll get a notification.",
+  CONFIRMED: "The landlord accepted this viewing. Message them if you need to coordinate.",
+  COMPLETED: "This viewing has been marked complete.",
+  DECLINED: "This inspection was cancelled. You can request another time from the listing.",
+};
 
-export default function InspectionDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
-  const [booking, setBooking] = useState<Booking | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [rescheduleDate, setRescheduleDate] = useState("");
-  const [apiNote, setApiNote] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState(false);
+export default function TenantInspectionDetailPage() {
+  const { id } = useParams<{ id: string }>();
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const data = await inspectionService.getMine();
-        const found = data.find((b) => b.id === id);
-        if (!cancelled) {
-          setBooking(found || MOCK_BOOKINGS.find((b) => b.id === id) || null);
-        }
-      } catch {
-        if (!cancelled) {
-          setBooking(MOCK_BOOKINGS.find((b) => b.id === id) || null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async () => {
+    const all = await inspectionService.getMine();
+    const found = all.find((b) => b.id === id);
+    if (!found) throw new ApiError("Inspection not found", 404);
+    return found;
   }, [id]);
 
-  async function updateStatus(status: BookingStatus) {
-    setActionLoading(true);
-    setApiNote(null);
+  const { data: booking, loading, error, notFound, reload, setData } = useLoad(load);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function cancel() {
+    if (!booking) return;
+    setCancelling(true);
+    setActionError(null);
     try {
-      const updated = await inspectionService.updateStatus(id, status);
-      setBooking(updated);
-    } catch {
-      setBooking((prev) => (prev ? { ...prev, status } : prev));
-      setApiNote(
-        "Could not reach the bookings API — status updated locally for demo only.",
-      );
+      const updated = await inspectionService.updateStatus(booking.id, "DECLINED");
+      setData((prev) => (prev ? { ...prev, ...updated, property: updated.property ?? prev.property } : updated));
+    } catch (err) {
+      const d = describeApiError(err);
+      setActionError(d.network ? "Could not reach the server. Nothing was changed." : d.message);
     } finally {
-      setActionLoading(false);
+      setCancelling(false);
+      setConfirmCancel(false);
     }
   }
 
-  function handleReschedule() {
-    if (!rescheduleDate) return;
-    setBooking((prev) =>
-      prev
-        ? {
-            ...prev,
-            scheduledAt: new Date(rescheduleDate).toISOString(),
-            status: "RESCHEDULED",
-          }
-        : prev,
-    );
-    void updateStatus("RESCHEDULED");
-  }
-
+  let body;
   if (loading) {
-    return (
-      <TenantDashboardLayout>
-        <LoadingState title="Loading inspection" />
-      </TenantDashboardLayout>
-    );
-  }
-
-  if (!booking) {
-    return (
-      <TenantDashboardLayout>
-        <NotFoundState
-          title="Inspection not found"
-          description="This inspection may have been removed or the link is incorrect."
-          action={
-            <Link href="/dashboard/tenant/inspections">
-              <Button variant="primary">Back to inspections</Button>
-            </Link>
-          }
-        />
-      </TenantDashboardLayout>
-    );
-  }
-
-  return (
-    <TenantDashboardLayout>
-      <PageHeader
-        title="Inspection details"
-        description={booking.property?.title || "Scheduled property visit"}
-        actions={
+    body = <LoadingState title="Loading inspection" />;
+  } else if (error) {
+    body = <LoadError title="Couldn't load this inspection" message={error} onRetry={reload} />;
+  } else if (notFound || !booking) {
+    body = (
+      <NotFoundState
+        title="Inspection not found"
+        action={
           <Link href="/dashboard/tenant/inspections">
-            <Button variant="secondary">All inspections</Button>
+            <Button variant="primary">Back to inspections</Button>
           </Link>
         }
       />
+    );
+  } else {
+    const p = booking.property;
+    const open =
+      booking.status === "REQUESTED" || booking.status === "CONFIRMED" || booking.status === "RESCHEDULED";
+    body = (
+      <>
+        <PageHeader
+          title="Inspection"
+          description={p?.title ?? "Property"}
+          actions={<InspectionStatusBadge status={booking.status} />}
+        />
 
-      {apiNote && (
-        <p className="mb-4 rounded-[8px] border border-[#FFF4D6] bg-[#FFF6D9] px-4 py-2 text-xs text-[#C99A20]">
-          {apiNote}
-        </p>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Surface className="!bg-white">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-[#2E2E2E]">Visit summary</h2>
-            <InspectionStatusBadge status={booking.status} />
-          </div>
-          <dl className="mt-4 space-y-3 text-sm">
+        <Surface className="mb-5">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
-              <dt className="font-medium text-[#777777]">Property</dt>
-              <dd className="mt-0.5 font-semibold text-[#2E2E2E]">
-                {booking.property?.title || "—"}
-              </dd>
+              <dt className="text-xs text-[#777777]">When</dt>
+              <dd className="font-medium text-[#2E2E2E]">{formatDateTime(booking.scheduledAt)}</dd>
             </div>
             <div>
-              <dt className="font-medium text-[#777777]">Address</dt>
-              <dd className="mt-0.5 text-[#2E2E2E]">
-                {booking.property?.address}, {booking.property?.city}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-medium text-[#777777]">Scheduled for</dt>
-              <dd className="mt-0.5 font-semibold text-[#1E5A4F]">
-                {formatDateTime(booking.scheduledAt)}
+              <dt className="text-xs text-[#777777]">Where</dt>
+              <dd className="font-medium text-[#2E2E2E]">
+                {[p?.address, p?.city, p?.state].filter(Boolean).join(", ") || "—"}
               </dd>
             </div>
           </dl>
-          {booking.propertyId && (
-            <Link
-              href={`/properties/${booking.propertyId}`}
-              className="mt-4 inline-block text-sm font-semibold text-[#1E5A4F] hover:underline"
-            >
-              View property listing →
+          <p className="mt-4 text-sm text-[#555555]">{NEXT_STEP[booking.status] ?? ""}</p>
+          {p?.id && (
+            <Link href={`/properties/${p.id}`} className="mt-3 inline-block text-sm font-semibold text-[#1E5A4F] hover:underline">
+              View the listing →
             </Link>
           )}
         </Surface>
 
-        <Surface className="!bg-white">
-          <h2 className="text-base font-bold text-[#2E2E2E]">Manage visit</h2>
-          <p className="mt-1 text-sm text-[#777777]">
-            Need a different time? Request a reschedule or cancel if plans change.
-          </p>
-
-          <div className="mt-4">
-            <Input
-              label="Proposed new date & time"
-              type="datetime-local"
-              value={rescheduleDate}
-              onChange={(e) => setRescheduleDate(e.target.value)}
-            />
-            <Button
-              variant="amber"
-              className="mt-3 w-full sm:w-auto"
-              disabled={actionLoading || !rescheduleDate}
-              onClick={handleReschedule}
-            >
-              Request reschedule
-            </Button>
-          </div>
-
-          <div className="mt-6 border-t border-[#EEEEEE] pt-4">
-            <Button
-              variant="danger"
-              className="w-full sm:w-auto"
-              disabled={actionLoading || booking.status === "DECLINED"}
-              onClick={() => void updateStatus("DECLINED")}
-            >
+        {open && (
+          <Surface>
+            <h2 className="mb-2 font-semibold text-[#2E2E2E]">Need to change the time?</h2>
+            <p className="mb-4 text-sm text-[#777777]">
+              Cancel this request, then ask for a new time from the listing.
+            </p>
+            {actionError && <p className="mb-3 text-sm text-[#B42318]">{actionError}</p>}
+            <Button variant="danger" onClick={() => setConfirmCancel(true)}>
               Cancel inspection
             </Button>
-          </div>
-        </Surface>
-      </div>
-    </TenantDashboardLayout>
-  );
+          </Surface>
+        )}
+
+        <ConfirmationModal
+          open={confirmCancel}
+          title="Cancel this inspection?"
+          description="The landlord will be told. You can request another time afterwards."
+          confirmLabel="Cancel inspection"
+          tone="danger"
+          loading={cancelling}
+          onConfirm={() => void cancel()}
+          onCancel={() => setConfirmCancel(false)}
+        />
+      </>
+    );
+  }
+
+  return <TenantDashboardLayout>{body}</TenantDashboardLayout>;
 }

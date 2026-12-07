@@ -102,6 +102,7 @@ export interface Verification {
 }
 
 export interface Booking {
+  tenantName?: string;
   id: string;
   propertyId: string;
   tenantId: string;
@@ -150,6 +151,7 @@ export interface Conversation {
   unreadCount?: number;
   propertyTitle?: string;
   counterpartName?: string;
+  lastMessageFromSelf?: boolean;
 }
 
 export interface Message {

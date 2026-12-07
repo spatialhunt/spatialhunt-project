@@ -7,96 +7,60 @@ type TrustStat = {
 };
 
 const trustStats: TrustStat[] = [
-  {
-    value: "10,000+",
-    label: "Verified Landlords",
-    icon: "/bi_people1.svg",
-  },
-  {
-    value: "25,000+",
-    label: "Verified Properties",
-    icon: "/ci_house-02.svg",
-  },
-  {
-    value: "50,000+",
-    label: "Happy Tenants",
-    icon: "/boxicons_happy1.svg",
-  },
-  {
-    value: "15+",
-    label: "Cities Covered",
-    icon: "/tdesign_secured1.svg",
-  },
+  { value: "3", label: "Verification checks per listing", icon: "/ic_outline-gpp-good1.svg" },
+  { value: "100%", label: "Listings reviewed before going live", icon: "/tdesign_secured1.svg" },
+  { value: "Direct", label: "Chat with landlords", icon: "/bi_people1.svg" },
+  { value: "Lagos", label: "Launch city", icon: "/ci_house-02.svg" },
 ];
 
 export default function TrustStats() {
   return (
     <section className="w-full px-6 py-8">
-      <div className="mx-auto flex max-w-[1340px] flex-col items-stretch rounded-[8px] bg-[#1E5A4F] px-5 py-6 text-white md:flex-row md:items-center md:justify-between md:px-7 md:py-4">
+      <div className="mx-auto flex max-w-335 flex-col items-stretch rounded-lg bg-[#1E5A4F] px-5 py-6 text-white md:flex-row md:items-center md:justify-between md:px-7 md:py-5">
 
-        {/* Trust Message */}
-        <div className="flex max-w-none items-center gap-4 md:max-w-[360px]">
-          
-          {/* Trust Icon */}
+        {/* Trust message */}
+        <div className="flex max-w-none items-center gap-4 md:max-w-sm">
           <div className="shrink-0">
             <Image
               src="/ic_outline-gpp-good1.svg"
-              alt="Trust"
+              alt=""
               width={45}
               height={45}
-              className="h-9 w-9 md:h-[45px] md:w-[45px]"
+              className="h-10 w-10 md:h-11 md:w-11"
             />
           </div>
-
-          {/* Text */}
           <div>
-            <h2 className="text-[13px] font-bold leading-5 md:text-[14px]">
-              Trust is our foundation
-            </h2>
-
-            <p className="mt-1 text-[10px] leading-[15px] text-white/90">
-              Every property, landlord and agent on SpatialHunt is
-              thoroughly verified so you rent, list and manage
-              with total confidence and trust.
+            <h2 className="text-base font-bold leading-6">Trust is our foundation</h2>
+            <p className="mt-1 text-xs leading-5 text-white/90">
+              Every property and landlord on SpatialHunt is reviewed by our team before it goes
+              live, so you can rent and list with confidence.
             </p>
           </div>
         </div>
 
         {/* Divider */}
-        <div className="my-5 h-px w-full bg-white/30 md:mx-7 md:my-0 md:h-[55px] md:w-px" />
+        <div className="my-5 h-px w-full bg-white/30 md:mx-7 md:my-0 md:h-14 md:w-px" />
 
-        {/* Statistics */}
-        <div className="grid flex-1 grid-cols-2 gap-y-4 md:grid-cols-4 md:gap-y-0">
+        {/* Facts */}
+        <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 md:gap-y-0">
           {trustStats.map((stat) => (
-            <div
-              key={stat.label}
-              className="flex items-center gap-3"
-            >
-              {/* Icon */}
+            <div key={stat.label} className="flex items-center gap-3">
               <div className="shrink-0">
                 <Image
                   src={stat.icon}
-                  alt={stat.label}
+                  alt=""
                   width={32}
                   height={32}
-                  className="h-7 w-7 object-contain md:h-8 md:w-8"
+                  className="h-8 w-8 object-contain"
                 />
               </div>
-
-              {/* Stat */}
               <div>
-                <p className="text-[13px] font-bold leading-5">
-                  {stat.value}
-                </p>
-
-                <p className="text-[9px] leading-4 text-white/90">
-                  {stat.label}
-                </p>
+                <p className="text-base font-bold leading-6">{stat.value}</p>
+                <p className="text-xs leading-4 text-white/90">{stat.label}</p>
               </div>
             </div>
           ))}
         </div>
-
       </div>
     </section>
   );

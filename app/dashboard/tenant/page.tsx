@@ -1,114 +1,26 @@
-import React from "react";
-import TenantHero from "@/component/tenant-dashboard/TenantHero";
-import TenantSidebar from "@/component/tenant-dashboard/TenantSidebar";
-import DashboardStats from "@/component/tenant-dashboard/DashboardStats";
-import Recommended from "@/component/tenant-dashboard/Recommended";
-import MyEnquiry from "@/component/tenant-dashboard/MyEnquiry";
+import TenantDashboardLayout from "@/component/layout/TenantDashboardLayout";
 import AccountOverview from "@/component/tenant-dashboard/AccountOverview";
-import RecentActivity from "@/component/tenant-dashboard/RecentActivity";
+import DashboardStats from "@/component/tenant-dashboard/DashboardStats";
+import MyEnquiry from "@/component/tenant-dashboard/MyEnquiry";
 import QuickActions from "@/component/tenant-dashboard/QuickActions";
+import Recommended from "@/component/tenant-dashboard/Recommended";
+import RecentActivity from "@/component/tenant-dashboard/RecentActivity";
 
-const Page = () => {
+export default function TenantDashboardPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* =====================================================
-          TENANT HERO
-      ====================================================== */}
-      <TenantHero />
-
-      {/* =====================================================
-          DASHBOARD WRAPPER
-      ====================================================== */}
-      <div
-        className="
-          mx-auto
-          w-full
-          max-w-350
-          px-4
-          py-5
-          sm:px-5
-          md:px-6
-          lg:px-7
-          xl:px-8
-          2xl:px-10
-        "
-      >
-        {/* =================================================
-            DESKTOP DASHBOARD GRID
-
-            LEFT   = Sidebar
-            CENTER = Main dashboard
-            RIGHT  = Account information
-        ================================================== */}
-        <div
-          className="
-            grid
-            grid-cols-1
-            gap-5
-
-            md:grid-cols-[200px_minmax(0,1fr)]
-            md:gap-5
-
-            lg:grid-cols-[200px_minmax(0,1fr)_235px]
-            lg:gap-5
-
-            xl:grid-cols-[210px_minmax(0,1fr)_250px]
-            xl:gap-6
-          "
-        >
-          {/* =================================================
-              LEFT COLUMN — SIDEBAR
-          ================================================== */}
-          <aside className="w-full">
-            <TenantSidebar />
-          </aside>
-
-          {/* =================================================
-              CENTER COLUMN — MAIN DASHBOARD
-          ================================================== */}
-          <main className="min-w-0 md:px-6">
-            {/* Dashboard Stats */}
-            <DashboardStats />
-
-            {/* Recommended */}
-            <div className="mt-4 sm:mt-5">
-              <Recommended />
-            </div>
-
-             {/* Enquiry */}
-            <div className="mt-4 sm:mt-5">
-              <MyEnquiry />
-            </div>
-          </main>
-
-          {/* =================================================
-              RIGHT COLUMN — ACCOUNT INFORMATION
-          ================================================== */}
-          <aside
-            className="
-              flex
-              w-full
-              flex-col
-              gap-4
-
-              md:col-span-2
-
-              lg:col-span-1
-            "
-          >
-            {/* Account Overview */}
-            <AccountOverview />
-
-            {/* Recent Activity */}
-            <RecentActivity />
-
-            {/* Quick Actions */}
-            <QuickActions />
-          </aside>
+    <TenantDashboardLayout>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-5">
+          <DashboardStats />
+          <Recommended />
+          <MyEnquiry />
+        </div>
+        <div className="flex flex-col gap-4">
+          <AccountOverview />
+          <RecentActivity />
+          <QuickActions />
         </div>
       </div>
-    </div>
+    </TenantDashboardLayout>
   );
-};
-
-export default Page;
+}

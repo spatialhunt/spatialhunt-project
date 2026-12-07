@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 const stats = [
-  { icon: "/bi_people.svg",            value: "2,000+", label: "Happy Renters" },
-  { icon: "/verifyproperty.svg",       value: "500+",   label: "Verified Properties" },
-  { icon: "/ic_outline-gpp-good.svg",  value: "100%",   label: "Verified Landlords" },
-  { icon: "/fa_handshake-o.svg",       value: "Zero",   label: "No Middlemen" },
+  { icon: "/verifyproperty.svg",      value: "3",      label: "Verification steps" },
+  { icon: "/ic_outline-gpp-good.svg", value: "100%",   label: "Listings reviewed before going live" },
+  { icon: "/fa_handshake-o.svg",      value: "0",      label: "Middlemen" },
+  { icon: "/bi_people.svg",           value: "Direct", label: "Chat with landlords" },
 ];
 
 export default function Features2() {
