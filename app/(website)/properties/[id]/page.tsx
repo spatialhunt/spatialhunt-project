@@ -2,6 +2,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
+﻿"use client";
+
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import PropertyCover from "@/component/properties/PropertyCover";
@@ -34,6 +37,84 @@ const FURNISHING_LABEL: Record<string, string> = {
   UNFURNISHED: "Unfurnished",
   SEMI_FURNISHED: "Semi-furnished",
   FURNISHED: "Furnished",
+// ─── property data ───────────────────────────────────────────────────────────
+const propertyData = {
+  "two-bedroom-apartment": {
+    title: "2 Bedroom Apartment",
+    location: "Lekki Phase 1, Lagos",
+    price: "₦2,500,000/year",
+    beds: 2,
+    bathrooms: 2,
+    parking: 1,
+    propertyType: "Apartment",
+    furnishing: "Semi-Furnished",
+    status: "Available",
+    listedOn: "Aug 22, 2026",
+    propertyId: "SH-LP1-A-1023",
+    description:
+      "Lovely 2 bedroom apartment in a secure estate with 24/7 electricity, security, clean water and well maintained environment.",
+    about:
+      "This modern 2 bedroom apartment offers comfort and convenience in one of Lagos most sought-after locations. Situated in a well secured estate with constant power supply, treated water supply, and 24/7 security.",
+    response: "Response rate: 96%",
+    responseTime: "Response time: within 30 mins",
+  },
+  "mock-lekki-2bed": {
+    title: "2 Bedroom Apartment",
+    location: "Lekki Phase 1, Lagos",
+    price: "₦2,500,000/year",
+    beds: 2,
+    bathrooms: 2,
+    parking: 1,
+    propertyType: "Apartment",
+    furnishing: "Semi-Furnished",
+    status: "Available",
+    listedOn: "Aug 1, 2026",
+    propertyId: "SH-LP1-A-1001",
+    description:
+      "Secure estate apartment with 24/7 electricity and security in Lekki Phase 1.",
+    about:
+      "This 2 bedroom apartment sits inside a well-managed estate in Lekki Phase 1 with treated water, constant power supply, and professional security. Ideal for professionals and small families.",
+    response: "Response rate: 94%",
+    responseTime: "Response time: within 1 hour",
+  },
+  "mock-yaba-mini": {
+    title: "Mini Flat near UNILAG",
+    location: "Yaba, Lagos",
+    price: "₦900,000/year",
+    beds: 1,
+    bathrooms: 1,
+    parking: 0,
+    propertyType: "Mini Flat",
+    furnishing: "Unfurnished",
+    status: "Available",
+    listedOn: "Aug 5, 2026",
+    propertyId: "SH-YB-M-2001",
+    description:
+      "Compact mini flat ideal for students — walkable to campus shuttle.",
+    about:
+      "A well-maintained mini flat in Yaba, perfectly positioned for students at UNILAG or staff at nearby institutions. Steady water supply and secure compound.",
+    response: "Response rate: 90%",
+    responseTime: "Response time: within 2 hours",
+  },
+  "mock-ikeja-3bed": {
+    title: "3 Bedroom Duplex",
+    location: "Ikeja GRA, Lagos",
+    price: "₦4,500,000/year",
+    beds: 3,
+    bathrooms: 3,
+    parking: 2,
+    propertyType: "House",
+    furnishing: "Semi-Furnished",
+    status: "Pending Verification",
+    listedOn: "Sep 12, 2026",
+    propertyId: "SH-IK-D-3001",
+    description:
+      "Family duplex with parking and estate security in Ikeja GRA.",
+    about:
+      "Spacious family duplex in a serene Ikeja GRA location. Features ample parking for 2 cars, 24/7 estate security, and a well-designed layout for comfortable family living.",
+    response: "Response rate: 88%",
+    responseTime: "Response time: within 3 hours",
+  },
 };
 
 const AMENITY_ICON: Record<string, string> = {
