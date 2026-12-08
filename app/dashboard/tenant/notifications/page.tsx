@@ -1,147 +1,115 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import TenantDashboardLayout from "@/component/layout/TenantDashboardLayout";
 import { EmptyState, LoadingState } from "@/component/shared/AppStates";
+import { LoadError } from "@/component/shared/LoadError";
 import { Button, PageHeader, Surface } from "@/component/ui/Primitives";
-import { MOCK_NOTIFICATIONS } from "@/mocks";
-import { notificationService } from "@/lib/services/notification.service";
-import type { NotificationItem } from "@/lib/types";
+import { describeApiError } from "@/lib/form-helpers";
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notificationHref,
+  notificationLabel,
+} from "@/lib/notifications-client";
+import { timeAgo } from "@/lib/time";
+import { useAuthSession } from "@/lib/use-auth-session";
+import { useLoad } from "@/lib/use-load";
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString("en-NG", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+export default function TenantNotificationsPage() {
+  const session = useAuthSession();
+  const { data, loading, error, reload, setData } = useLoad(fetchNotifications);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-function typeLabel(type: string) {
-  const map: Record<string, string> = {
-    inspection: "Inspection",
-    message: "Message",
-    payment: "Payment",
-    application: "Application",
-  };
-  return map[type] || type;
-}
-
-export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const data = await notificationService.list();
-        if (!cancelled) {
-          setNotifications(data.length > 0 ? data : MOCK_NOTIFICATIONS);
-          setUsingMock(data.length === 0);
-        }
-      } catch {
-        if (!cancelled) {
-          setNotifications(MOCK_NOTIFICATIONS);
-          setUsingMock(true);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  function failMessage(err: unknown): string {
+    const d = describeApiError(err);
+    return d.network ? "Could not reach the server. Nothing was changed." : d.message;
+  }
 
   async function markRead(id: string) {
+    setActionError(null);
+    setData((prev) => (prev ? prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)) : prev));
     try {
-      await notificationService.markRead(id);
-    } catch {
-      /* mock fallback */
+      await markNotificationRead(id);
+    } catch (err) {
+      setData((prev) => (prev ? prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)) : prev));
+      setActionError(failMessage(err));
     }
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
-    );
   }
 
   async function markAllRead() {
+    setActionError(null);
     try {
-      await notificationService.markAllRead();
-    } catch {
-      /* mock fallback */
+      await markAllNotificationsRead();
+      setData((prev) => (prev ? prev.map((n) => ({ ...n, isRead: true })) : prev));
+    } catch (err) {
+      setActionError(failMessage(err));
     }
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   }
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const items = data ?? [];
+  const unread = items.filter((n) => !n.isRead).length;
 
   return (
     <TenantDashboardLayout>
       <PageHeader
         title="Notifications"
-        description={
-          unreadCount > 0
-            ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`
-            : "You're all caught up."
-        }
+        description="Updates about your messages and inspections."
         actions={
-          unreadCount > 0 ? (
+          unread > 0 ? (
             <Button variant="secondary" onClick={() => void markAllRead()}>
-              Mark all read
+              Mark all as read
             </Button>
           ) : undefined
         }
       />
 
-      {usingMock && (
-        <p className="mb-4 rounded-[8px] border border-[#FFF4D6] bg-[#FFF6D9] px-4 py-2 text-xs text-[#C99A20]">
-          Showing demo notifications — connect notifications API for live updates.
-        </p>
-      )}
+      {actionError && <p className="mb-4 text-sm text-[#B42318]">{actionError}</p>}
 
       {loading ? (
         <LoadingState title="Loading notifications" />
-      ) : notifications.length === 0 ? (
-        <EmptyState
-          title="No notifications"
-          description="Updates about inspections, messages, and payments will appear here."
-        />
+      ) : error ? (
+        <LoadError title="Couldn't load your notifications" message={error} onRetry={reload} />
+      ) : items.length === 0 ? (
+        <EmptyState title="No notifications" description="You're all caught up." />
       ) : (
-        <div className="space-y-2">
-          {notifications.map((item) => (
-            <Surface
-              key={item.id}
-              className={`!bg-white transition ${!item.isRead ? "border-[#1E5A4F]/30 bg-[#F1F7F5]" : ""}`}
-            >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-[5px] bg-[#EAF3F0] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#1E5A4F]">
-                      {typeLabel(item.type)}
-                    </span>
-                    {!item.isRead && (
-                      <span className="h-2 w-2 rounded-full bg-[#F4B942]" aria-hidden />
-                    )}
+        <ul className="space-y-3">
+          {items.map((n) => {
+            const href = session ? notificationHref(n, session.role) : null;
+            return (
+              <Surface key={n.id} className={n.isRead ? "opacity-70" : ""}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.isRead ? "bg-[#DDDDDD]" : "bg-[#1E5A4F]"}`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#2E2E2E]">{n.message}</p>
+                      <p className="mt-1 text-xs text-[#777777]">
+                        {notificationLabel(n.type)} · {timeAgo(n.createdAt)}
+                        {href && (
+                          <>
+                            {" · "}
+                            <Link href={href} className="font-semibold text-[#1E5A4F] hover:underline">
+                              View
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 text-sm text-[#2E2E2E]">{item.message}</p>
-                  <p className="mt-1 text-xs text-[#999999]">{formatDate(item.createdAt)}</p>
+                  {!n.isRead && (
+                    <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void markRead(n.id)}>
+                      Mark read
+                    </Button>
+                  )}
                 </div>
-                {!item.isRead && (
-                  <Button
-                    variant="ghost"
-                    className="!py-1.5 text-xs shrink-0"
-                    onClick={() => void markRead(item.id)}
-                  >
-                    Mark read
-                  </Button>
-                )}
-              </div>
-            </Surface>
-          ))}
-        </div>
+              </Surface>
+            );
+          })}
+        </ul>
       )}
     </TenantDashboardLayout>
   );

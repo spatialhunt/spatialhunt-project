@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import TenantDashboardLayout from "@/component/layout/TenantDashboardLayout";
 import { Button, Input, PageHeader, Surface } from "@/component/ui/Primitives";
 import { useAuthSession } from "@/lib/use-auth-session";
-import { authHeaders } from "@/lib/auth-client";
+import { authHeaders, setSession } from "@/lib/auth-client";
 import { ApiError } from "@/lib/services/http";
 
 interface ProfileForm {
@@ -71,6 +71,8 @@ export default function ProfilePage() {
       }
 
       setSaveState("saved");
+      // keep the name in the header in step with what was just saved c
+      if (session) setSession({ ...session, fullName: form.fullName.trim() });
       setTimeout(() => setSaveState("idle"), 3000);
     } catch (err) {
       setErrorMsg(

@@ -1,52 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import TenantDashboardLayout from "@/component/layout/TenantDashboardLayout";
 import { CompactPropertyCard } from "@/component/property/CompactPropertyCard";
 import { EmptyState, LoadingState } from "@/component/shared/AppStates";
-import { PageHeader, Button } from "@/component/ui/Primitives";
-import { MOCK_PROPERTIES } from "@/mocks";
-import { favoriteService } from "@/lib/services/notification.service";
-import type { Property } from "@/lib/types";
+import { LoadError } from "@/component/shared/LoadError";
+import { Button, PageHeader } from "@/component/ui/Primitives";
+import { fetchFavoriteProperties, removeFavorite } from "@/lib/favorites-client";
+import { describeApiError } from "@/lib/form-helpers";
+import { useLoad } from "@/lib/use-load";
 
 export default function SavedPropertiesPage() {
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const data = await favoriteService.list();
-        if (!cancelled) {
-          setProperties(data.length > 0 ? data : MOCK_PROPERTIES.slice(0, 2));
-          setUsingMock(data.length === 0);
-        }
-      } catch {
-        if (!cancelled) {
-          setProperties(MOCK_PROPERTIES.slice(0, 2));
-          setUsingMock(true);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data, loading, error, reload, setData } = useLoad(fetchFavoriteProperties);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function handleRemove(id: string) {
+    setActionError(null);
     try {
-      await favoriteService.remove(id);
-    } catch {
-      /* mock fallback — update local state only */
+      await removeFavorite(id);
+      setData((prev) => (prev ? prev.filter((p) => p.id !== id) : prev));
+    } catch (err) {
+      const d = describeApiError(err);
+      setActionError(d.network ? "Could not reach the server. Nothing was changed." : d.message);
     }
-    setProperties((prev) => prev.filter((p) => p.id !== id));
   }
+
+  const properties = data ?? [];
 
   return (
     <TenantDashboardLayout>
@@ -55,18 +35,16 @@ export default function SavedPropertiesPage() {
         description="Homes you've bookmarked for later. Remove any time."
       />
 
-      {usingMock && (
-        <p className="mb-4 rounded-[8px] border border-[#FFF4D6] bg-[#FFF6D9] px-4 py-2 text-xs text-[#C99A20]">
-          Showing demo saved homes — connect favorites API to sync across devices.
-        </p>
-      )}
+      {actionError && <p className="mb-4 text-sm text-[#B42318]">{actionError}</p>}
 
       {loading ? (
         <LoadingState title="Loading saved properties" />
+      ) : error ? (
+        <LoadError title="Couldn't load your saved properties" message={error} onRetry={reload} />
       ) : properties.length === 0 ? (
         <EmptyState
           title="No saved properties yet"
-          description="When you find a home you like, save it here to compare and revisit later."
+          description="When you find a home you like, tap Save on its page to keep it here."
           action={
             <Link href="/properties">
               <Button variant="primary">Find a home</Button>
@@ -76,11 +54,7 @@ export default function SavedPropertiesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {properties.map((property) => (
-            <CompactPropertyCard
-              key={property.id}
-              property={property}
-              onRemove={handleRemove}
-            />
+            <CompactPropertyCard key={property.id} property={property} onRemove={handleRemove} />
           ))}
         </div>
       )}

@@ -1,62 +1,112 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { PageHeader, Surface, Button } from "@/component/ui/Primitives";
 import { LoadingState, EmptyState } from "@/component/shared/AppStates";
-import { MOCK_NOTIFICATIONS } from "@/mocks";
-import type { NotificationItem } from "@/lib/types";
+import { LoadError } from "@/component/shared/LoadError";
+import { describeApiError } from "@/lib/form-helpers";
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notificationHref,
+  notificationLabel,
+} from "@/lib/notifications-client";
+import { timeAgo } from "@/lib/time";
+import { useAuthSession } from "@/lib/use-auth-session";
+import { useLoad } from "@/lib/use-load";
 
 export default function LandlordNotificationsPage() {
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const session = useAuthSession();
+  const { data, loading, error, reload, setData } = useLoad(fetchNotifications);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        // TODO: wire notificationService.getMine when API is available
-        const { notificationService } = await import("@/lib/services/notification.service");
-        setItems(await notificationService.list());
-      } catch {
-        setItems(MOCK_NOTIFICATIONS);
-      } finally {
-        setLoading(false);
-      }
+  function failMessage(err: unknown): string {
+    const d = describeApiError(err);
+    return d.network ? "Could not reach the server. Nothing was changed." : d.message;
+  }
+
+  async function markRead(id: string) {
+    setActionError(null);
+    setData((prev) => prev && prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    try {
+      await markNotificationRead(id);
+    } catch (err) {
+      setData((prev) => prev && prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)));
+      setActionError(failMessage(err));
     }
-    void load();
-  }, []);
+  }
+
+  async function markAllRead() {
+    setActionError(null);
+    try {
+      await markAllNotificationsRead();
+      setData((prev) => prev && prev.map((n) => ({ ...n, isRead: true })));
+    } catch (err) {
+      setActionError(failMessage(err));
+    }
+  }
 
   if (loading) return <LoadingState title="Loading notifications" />;
+  if (error) return <LoadError title="Couldn't load your notifications" message={error} onRetry={reload} />;
+
+  const items = data ?? [];
+  const unread = items.filter((n) => !n.isRead).length;
 
   return (
     <div>
-      <PageHeader title="Notifications" description="Updates about inquiries, inspections, and verification." />
-      <p className="mb-4 text-xs font-semibold text-[#C99A20]">Demo data</p>
+      <PageHeader
+        title="Notifications"
+        description="Updates about your listings, verification and messages."
+        actions={
+          unread > 0 ? (
+            <Button variant="secondary" onClick={() => void markAllRead()}>
+              Mark all as read
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {actionError && <p className="mb-4 text-sm text-[#B42318]">{actionError}</p>}
 
       {items.length === 0 ? (
         <EmptyState title="No notifications" description="You're all caught up." />
       ) : (
         <ul className="space-y-3">
-          {items.map((n) => (
-            <Surface key={n.id} className={n.isRead ? "opacity-70" : ""}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-[#2E2E2E]">{n.message}</p>
-                  <p className="mt-1 text-xs text-[#777777]">
-                    {new Date(n.createdAt).toLocaleString()} · {n.type}
-                  </p>
+          {items.map((n) => {
+            const href = session ? notificationHref(n, session.role) : null;
+            return (
+              <Surface key={n.id} className={n.isRead ? "opacity-70" : ""}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.isRead ? "bg-[#DDDDDD]" : "bg-[#1E5A4F]"}`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#2E2E2E]">{n.message}</p>
+                      <p className="mt-1 text-xs text-[#777777]">
+                        {notificationLabel(n.type)} · {timeAgo(n.createdAt)}
+                        {href && (
+                          <>
+                            {" · "}
+                            <Link href={href} className="font-semibold text-[#1E5A4F] hover:underline">
+                              View
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  {!n.isRead && (
+                    <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void markRead(n.id)}>
+                      Mark read
+                    </Button>
+                  )}
                 </div>
-                {!n.isRead && (
-                  <Button
-                    variant="ghost"
-                    className="!px-2 !py-1 text-xs"
-                    onClick={() => setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)))}
-                  >
-                    Mark read
-                  </Button>
-                )}
-              </div>
-            </Surface>
-          ))}
+              </Surface>
+            );
+          })}
         </ul>
       )}
     </div>

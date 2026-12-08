@@ -1,37 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PageHeader, Surface, Button } from "@/component/ui/Primitives";
 import { LoadingState, NotFoundState } from "@/component/shared/AppStates";
+import { LoadError } from "@/component/shared/LoadError";
 import { messagingService } from "@/lib/services/messaging.service";
-import { MOCK_CONVERSATIONS } from "@/mocks";
-import { getSession } from "@/lib/auth-client";
-import type { Conversation } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 
 export default function InquiryDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const [inquiry, setInquiry] = useState<Conversation | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      try {
-        const data = await messagingService.getConversation(id);
-        setInquiry(data.conversation);
-      } catch {
-        // TODO: remove mock fallback when conversation API is live
-        setInquiry(MOCK_CONVERSATIONS.find((c) => c.id === id) ?? null);
-      } finally {
-        setLoading(false);
-      }
-    }
-    void load();
-  }, [id]);
+  const load = useCallback(async () => (await messagingService.getConversation(id)).conversation, [id]);
+  const { data: inquiry, loading, error, notFound, reload } = useLoad(load);
 
   if (loading) return <LoadingState title="Loading inquiry" />;
-  if (!inquiry) {
+  if (error) return <LoadError title="Couldn't load this inquiry" message={error} onRetry={reload} />;
+  if (notFound || !inquiry) {
     return (
       <NotFoundState
         title="Inquiry not found"
@@ -43,8 +28,6 @@ export default function InquiryDetailPage() {
       />
     );
   }
-
-  const session = getSession();
 
   return (
     <div>
@@ -78,11 +61,9 @@ export default function InquiryDetailPage() {
             </dd>
           </div>
         </dl>
-        {session && (
-          <p className="mt-4 text-xs text-[#8A8A8A]">
-            Logged in as {session.fullName ?? session.email}. Reply in Messages to keep contact details private.
-          </p>
-        )}
+        <p className="mt-4 text-xs text-[#8A8A8A]">
+          Reply in Messages to keep contact details private.
+        </p>
       </Surface>
     </div>
   );

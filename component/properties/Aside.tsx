@@ -404,8 +404,7 @@ const Aside = () => {
               xl:leading-5
             "
           >
-            Over 2,000+ tenants have found their perfect homes on
-            SpatialHunt.
+            Every listing is reviewed by our team before it goes live.
           </p>
         </div>
 

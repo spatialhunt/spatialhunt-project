@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod/v4';
+import { setAuthCookie } from '@/lib/auth-cookie';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -42,16 +43,18 @@ export async function POST(req: Request) {
       jwtOptions,
     );
 
-    return NextResponse.json(
-      {
-        accessToken,
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        fullName: user.fullName,
-      },
-      { status: 200 },
-    );
+    const res = NextResponse.json({
+      accessToken,
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      fullName: user.fullName,
+    },
+  {status: 200},
+);
+setAuthCookie(res, accessToken);
+    return res;
+
   } catch (err) {
     console.error('[POST /api/auth/login]', err);
     return NextResponse.json(

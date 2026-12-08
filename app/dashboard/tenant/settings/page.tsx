@@ -9,11 +9,6 @@ const settingsLinks = [
     description: "Password, sessions, and account deletion",
   },
   {
-    href: "/dashboard/tenant/preferences",
-    title: "Preferences",
-    description: "Budget, locations, and property criteria",
-  },
-  {
     href: "/dashboard/tenant/profile",
     title: "Profile",
     description: "Name, email, phone, and location",
@@ -25,7 +20,7 @@ export default function SettingsPage() {
     <TenantDashboardLayout>
       <PageHeader
         title="Settings"
-        description="Manage your account, security, and rental preferences."
+        description="Manage your account and security."
       />
 
       <div className="grid gap-3 sm:grid-cols-2">

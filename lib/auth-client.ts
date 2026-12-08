@@ -29,6 +29,8 @@ export function setSession(session: AuthSession): void {
 export function clearSession(): void {
   sessionStorage.removeItem(SESSION_KEY);
   if (typeof window !== "undefined") {
+    // Also clear the server-side cookie that gates /admin
+    void fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
     window.dispatchEvent(new Event("sh-auth-changed"));
   }
 }

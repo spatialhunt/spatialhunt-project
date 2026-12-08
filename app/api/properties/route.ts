@@ -8,6 +8,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const city      = searchParams.get('city');
+    const location  = searchParams.get('location')?.trim();
     const minPrice  = searchParams.get('minPrice');
     const maxPrice  = searchParams.get('maxPrice');
     const type      = searchParams.get('type');
@@ -17,6 +18,15 @@ export async function GET(req: Request) {
       where: {
         status: 'VERIFIED',
         ...(city     && { city: { equals: city, mode: 'insensitive' as const } }),
+        // Free text from the search boxes: matches the city, state, street address or title.
+        ...(location && {
+          OR: [
+            { city:    { contains: location, mode: 'insensitive' as const } },
+            { state:   { contains: location, mode: 'insensitive' as const } },
+            { address: { contains: location, mode: 'insensitive' as const } },
+            { title:   { contains: location, mode: 'insensitive' as const } },
+          ],
+        }),
         ...(type     && { type: type as PropertyType }),
         ...(bedrooms && { bedrooms: Number(bedrooms) }),
         ...(minPrice || maxPrice
@@ -28,7 +38,9 @@ export async function GET(req: Request) {
             }
           : {}),
       },
-      include: { photos: true },
+      include: { photos: { orderBy: { order: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
     });
 
     return NextResponse.json(properties);

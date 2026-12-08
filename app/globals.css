@@ -89,16 +89,6 @@ body {
   line-height: 1.5;
 }
 
-/* Fluid base font: 14 px on small phones → 16 px at ≥ 1280 px */
-@media (max-width: 639px) {
-  html { font-size: 14px; }
-}
-@media (min-width: 640px) and (max-width: 1279px) {
-  html { font-size: 15px; }
-}
-@media (min-width: 1280px) {
-  html { font-size: 16px; }
-}
 
 /* ─────────────────────────────────────────────────────────────────────────────
    MEDIA DEFAULTS

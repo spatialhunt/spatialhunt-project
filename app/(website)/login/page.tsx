@@ -20,7 +20,7 @@ export default function LoginPage() {
         </div>
 
         <ul className="flex flex-col gap-4">
-          {["100% Verified Landlords", "Secure Escrow Payments", "Direct Communication"].map((t) => (
+          {["Every Landlord Verified", "Every Listing Reviewed", "Direct Communication"].map((t) => (
             <li key={t} className="flex items-center gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F4B940]/20 text-sm font-bold text-[#F4B940]">
                 ✓
@@ -30,8 +30,8 @@ export default function LoginPage() {
           ))}
         </ul>
 
-        <p className="text-xs text-white/40">
-          Join 2,000+ renters &amp; landlords on SpatialHunt
+        <p className="text-xs text-white/60">
+           Built for a safer way to rent in Lagos.
         </p>
       </aside>
 

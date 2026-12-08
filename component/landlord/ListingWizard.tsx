@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Select, Textarea } from "@/component/ui/Primitives";
 import { Surface } from "@/component/ui/Primitives";
 import { propertyService } from "@/lib/services/property.service";
+import { describeApiError, isHttpUrl } from "@/lib/form-helpers";
+import { formatNaira } from "@/lib/property-display";
 import type { Property, PropertyType, PricePeriod } from "@/lib/types";
-import { formatNaira } from "@/mocks";
 
+// "Swimming Pool" and "Air Conditioning" must match the spelling the search filters use
 const AMENITIES = [
   "Water",
   "Electricity",
@@ -17,6 +19,8 @@ const AMENITIES = [
   "Parking",
   "Kitchen",
   "Balcony",
+  "Swimming Pool",
+  "Air Conditioning",
 ] as const;
 
 const STEPS = ["Basics", "Location", "Pricing", "Amenities", "Photos", "Walkthrough", "Review"] as const;
@@ -71,6 +75,30 @@ function draftFromProperty(p: Property): ListingDraft {
   };
 }
 
+function parseLinks(text: string): string[] {
+  const links = text.split("\n").map((u) => u.trim()).filter(Boolean);
+  return [...new Set(links)];
+}
+
+function findProblems(d: ListingDraft): string[] {
+  const problems: string[] = [];
+  if (d.title.trim().length < 5) problems.push("Title must be at least 5 characters.");
+  if (d.description.trim().length < 20) problems.push("Description must be at least 20 characters.");
+  if (d.address.trim().length < 3) problems.push("Enter the street address.");
+  if (d.city.trim().length < 2) problems.push("Enter the city.");
+  if (d.state.trim().length < 2) problems.push("Enter the state.");
+  if (!(Number(d.price) > 0)) problems.push("Enter a price above ₦0.");
+
+  const links = parseLinks(d.photoUrls);
+  if (links.length === 0) problems.push("Add at least one photo link.");
+  const badLinks = links.filter((u) => !isHttpUrl(u));
+  if (badLinks.length > 0) problems.push(`Not valid web links (must start with https://): ${badLinks.join(", ")}`);
+  if (d.walkthroughUrl.trim() && !isHttpUrl(d.walkthroughUrl)) {
+    problems.push("The walkthrough video link isn't a valid web link.");
+  }
+  return problems;
+}
+
 export function ListingWizard({
   propertyId,
   initialProperty,
@@ -86,6 +114,17 @@ export function ListingWizard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // If the listing was created but a later step failed, a retry updates it instead of creating a duplicate.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  // Links already saved on the server, so the same photo is never added twice.
+  const savedLinks = useRef<Set<string>>(new Set((initialProperty?.photos ?? []).map((p) => p.url)));
+
+  const targetId = propertyId ?? createdId;
+  const startingStatus = initialProperty?.status;
+  // New listings, drafts and rejected listings go to review; other statuses just save the edits.
+  const needsReview = !propertyId || startingStatus === "DRAFT" || startingStatus === "REJECTED";
+  const problems = findProblems(draft);
+
   function update<K extends keyof ListingDraft>(key: K, value: ListingDraft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
   }
@@ -100,48 +139,68 @@ export function ListingWizard({
   }
 
   async function submit() {
+    if (problems.length > 0) {
+      setError(problems[0]);
+      setStep(STEPS.length - 1);
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
+
     const payload: Partial<Property> = {
-      title: draft.title,
-      description: draft.description,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
       type: draft.type,
       bedrooms: draft.bedrooms,
       bathrooms: draft.bathrooms,
-      address: draft.address,
-      city: draft.city,
-      state: draft.state,
+      address: draft.address.trim(),
+      city: draft.city.trim(),
+      state: draft.state.trim(),
       price: Number(draft.price),
       pricePeriod: draft.pricePeriod,
       amenities: draft.amenities,
-      status: "DRAFT",
     };
 
     try {
-      let saved: Property;
-      if (propertyId) {
-        saved = await propertyService.update(propertyId, payload);
+      let id = targetId;
+      if (id) {
+        await propertyService.update(id, payload);
       } else {
-        saved = await propertyService.create(payload);
+        const created = await propertyService.create(payload);
+        id = created.id;
+        setCreatedId(id);
       }
-      const urls = draft.photoUrls.split("\n").map((u) => u.trim()).filter(Boolean);
-      for (let i = 0; i < urls.length; i++) {
-        // TODO: wire photo upload API when backend supports file storage
-        await propertyService.addPhoto(saved.id, { url: urls[i], order: i });
+
+      const links = parseLinks(draft.photoUrls);
+      for (let i = 0; i < links.length; i++) {
+        if (savedLinks.current.has(links[i])) continue;
+        await propertyService.addPhoto(id, { url: links[i], order: i });
+        savedLinks.current.add(links[i]);
       }
-      if (draft.walkthroughUrl.trim()) {
-        await propertyService.addPhoto(saved.id, {
-          url: draft.walkthroughUrl.trim(),
+
+      const video = draft.walkthroughUrl.trim();
+      if (video && !savedLinks.current.has(video)) {
+        await propertyService.addPhoto(id, {
+          url: video,
           isWalkthroughVideo: true,
-          order: urls.length,
+          order: links.length,
         });
+        savedLinks.current.add(video);
       }
-      await propertyService.submit(saved.id);
-      router.push(`/landlord/listings/${saved.id}`);
-    } catch {
-      // TODO: replace mock fallback when /api/properties is live
-      const mockId = propertyId ?? `mock-draft-${Date.now()}`;
-      router.push(`/landlord/listings/${mockId}`);
+
+      if (needsReview) {
+        await propertyService.submit(id);
+      }
+
+      router.push("/landlord/listings");
+    } catch (err) {
+      const d = describeApiError(err);
+      setError(
+        d.network
+          ? "Could not reach the server. Your details are still here, so try again."
+          : d.message,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -249,18 +308,26 @@ export function ListingWizard({
         )}
 
         {step === 4 && (
-          <Textarea
-            label="Photo URLs (one per line)"
-            rows={6}
-            placeholder="https://example.com/photo1.jpg"
-            value={draft.photoUrls}
-            onChange={(e) => update("photoUrls", e.target.value)}
-          />
+          <div className="space-y-2">
+            <Textarea
+              label="Photo links (one per line, at least one)"
+              rows={6}
+              placeholder="https://example.com/photo1.jpg"
+              value={draft.photoUrls}
+              onChange={(e) => update("photoUrls", e.target.value)}
+            />
+            {propertyId && (
+              <p className="text-xs text-[#777777]">
+                New links are added to your listing. Removing a link here does not delete a photo
+                that is already saved.
+              </p>
+            )}
+          </div>
         )}
 
         {step === 5 && (
           <Input
-            label="Walkthrough video URL"
+            label="Walkthrough video link (optional)"
             placeholder="https://example.com/walkthrough.mp4"
             value={draft.walkthroughUrl}
             onChange={(e) => update("walkthroughUrl", e.target.value)}
@@ -270,11 +337,27 @@ export function ListingWizard({
         {step === 6 && (
           <div className="space-y-3 text-sm text-[#2E2E2E]">
             <p><strong>Title:</strong> {draft.title || "—"}</p>
-            <p><strong>Location:</strong> {draft.address}, {draft.city}, {draft.state}</p>
-            <p><strong>Price:</strong> {draft.price ? formatNaira(draft.price) : "—"} / {draft.pricePeriod.toLowerCase()}</p>
+            <p><strong>Location:</strong> {draft.address || "—"}, {draft.city}, {draft.state}</p>
+            <p>
+              <strong>Price:</strong>{" "}
+              {Number(draft.price) > 0 ? formatNaira(draft.price) : "—"}{" "}
+              {draft.pricePeriod === "YEARLY" ? "per year" : "per month"}
+            </p>
             <p><strong>Amenities:</strong> {draft.amenities.join(", ") || "None"}</p>
-            <p><strong>Photos:</strong> {draft.photoUrls.split("\n").filter(Boolean).length} URL(s)</p>
-            {error && <p className="text-[#C58D16]">{error}</p>}
+            <p><strong>Photos:</strong> {parseLinks(draft.photoUrls).length} link(s)</p>
+
+            {problems.length > 0 && (
+              <div className="rounded-[7px] bg-[#FFF6D9] p-3">
+                <p className="font-semibold text-[#C58D16]">Fix these before submitting:</p>
+                <ul className="mt-1 list-disc pl-5 text-[#555555]">
+                  {problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {error && <p className="text-[#B42318]">{error}</p>}
           </div>
         )}
 
@@ -287,8 +370,12 @@ export function ListingWizard({
               Continue
             </Button>
           ) : (
-            <Button variant="primary" disabled={submitting} onClick={() => void submit()}>
-              {submitting ? "Submitting…" : "Submit listing"}
+            <Button
+              variant="primary"
+              disabled={submitting || problems.length > 0}
+              onClick={() => void submit()}
+            >
+              {submitting ? "Submitting…" : needsReview ? "Submit listing" : "Save changes"}
             </Button>
           )}
         </div>

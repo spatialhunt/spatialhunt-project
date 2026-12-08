@@ -6,14 +6,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { clearSession } from "@/lib/auth-client";
+import { ROLE_HOME as DASHBOARD_ROUTE } from "@/lib/role-routes"
 import type { Role } from "@/lib/types";
 
-const DASHBOARD_ROUTE: Record<Role, string> = {
-  TENANT: "/dashboard/tenant",
-  LANDLORD: "/landlord/dashboard",
-  HUNTER: "/hunter/dashboard",
- ADMIN: "/admin/dashboard", // confirm this is the real admin landing route
-};
 
 const ROLE_LABEL: Record<Role, string> = {
   TENANT: "Tenant",

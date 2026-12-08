@@ -7,6 +7,7 @@ export interface PropertyFilters {
   maxPrice?: number;
   type?: string;
   bedrooms?: number;
+  location?: string;
 }
 
 export const propertyService = {
@@ -17,12 +18,14 @@ export const propertyService = {
     if (filters.maxPrice != null) params.set("maxPrice", String(filters.maxPrice));
     if (filters.type) params.set("type", filters.type);
     if (filters.bedrooms != null) params.set("bedrooms", String(filters.bedrooms));
+    if (filters.location) params.set("location", filters.location);
     const qs = params.toString();
-    return apiFetch<Property[]>(`/api/properties${qs ? `?${qs}` : ""}`);
+    // Sends the token when there is one, so owners and admins can open listings that aren't public yet
+    return apiFetch<Property[]>(`/api/properties${qs ? `?${qs}` : ""}`, {}, true);
   },
 
   async getProperty(id: string): Promise<Property> {
-    return apiFetch<Property>(`/api/properties/${id}`);
+    return apiFetch<Property>(`/api/properties/${id}`, {}, true);
   },
 
   async getMine(): Promise<Property[]> {

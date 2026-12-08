@@ -3,6 +3,7 @@
 
 import React from "react";
 import Link from "next/link";
+import PropertyCover from "@/component/properties/PropertyCover";
 
 export type PropertyCardProps = {
   id: string;
@@ -17,19 +18,6 @@ export type PropertyCardProps = {
   verified?: boolean;
 };
 
-/**
- * PropertyCard — horizontal list-card used in the public /properties page.
- *
- * Layout strategy
- * ───────────────
- * xs  (< 640 px)   : stacked — thumbnail top, body below
- * sm  (≥ 640 px)   : side-by-side row, compact thumbnail
- * lg  (≥ 1024 px)  : wider thumbnail, larger type
- * xl  (≥ 1280 px)  : max comfort sizing
- *
- * The card sits inside a flex column inside PropertyResult which already
- * constrains the width, so the card just fills 100 %.
- */
 const PropertyCard = ({
   id,
   image,
@@ -43,38 +31,31 @@ const PropertyCard = ({
   verified = true,
 }: PropertyCardProps) => {
   const detailHref = `/properties/${id}`;
+  const hasParking = Number(parking) > 0;
 
   return (
     <article className="w-full overflow-hidden rounded-[10px] border border-[#EEEEEE] bg-white transition-shadow duration-200 hover:shadow-md">
-
-      {/* ── xs: stacked layout ─────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-stretch">
 
-        {/* ── THUMBNAIL ─────────────────────────────────────────────────────── */}
+        {/* THUMBNAIL */}
         <Link
           href={detailHref}
-          className="relative block h-48 w-full shrink-0 overflow-hidden bg-[#F7F7F7] sm:h-auto sm:w-35 md:w-40 lg:w-45 xl:w-50"
+          className="relative block h-48 w-full shrink-0 overflow-hidden bg-[#F7F7F7] sm:h-auto sm:w-[140px] md:w-40 lg:w-[180px] xl:w-[200px]"
           tabIndex={-1}
           aria-hidden
         >
-          <img
-            src={image}
-            alt=""
-            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-          />
-          {/* verified badge overlay on mobile */}
+          <PropertyCover src={image} className="transition-transform duration-300 hover:scale-105" />
           {verified && (
-            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#117E2526] px-2 py-1 text-[10px] font-semibold text-[#117E25] backdrop-blur-sm sm:hidden">
+            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-[6px] bg-[#117E2526] px-2 py-1 text-[10px] font-semibold text-[#117E25] backdrop-blur-sm sm:hidden">
               <img src="/verify.svg" alt="" className="h-3 w-3" />
               Verified
             </span>
           )}
         </Link>
 
-        {/* ── BODY ──────────────────────────────────────────────────────────── */}
+        {/* BODY */}
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:gap-2 sm:p-4 md:p-5">
 
-          {/* ── top block: title + location ─────────────────────────────────── */}
           <div className="min-w-0">
             <Link href={detailHref} className="group block">
               <h2 className="truncate text-[15px] font-bold leading-snug text-[#2E2E2E] transition-colors group-hover:text-[#1E5A4F] sm:text-sm md:text-[15px] lg:text-base xl:text-[17px]">
@@ -90,37 +71,35 @@ const PropertyCard = ({
             </div>
           </div>
 
-          {/* ── features row ────────────────────────────────────────────────── */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-             <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
-              <img src="/beds.svg" alt="Beds" className="h-4 w-4 shrink-0" />
-    {beds} {Number(beds) === 1 ? "Bed" : "Beds"}
-  </span>
-  <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
-    <img src="/bathroom.svg" alt="Bathrooms" className="h-4 w-4 shrink-0" />
-    {bathrooms} {Number(bathrooms) === 1 ? "Bath" : "Baths"}
-  </span>
-             <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
-               <img src="/parking.svg" alt="Parking" className="h-4 w-4 shrink-0" />
-    {parking} Parking
-  </span>
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
+              <img src="/beds.svg" alt="" className="h-4 w-4 shrink-0" />
+              {beds} {Number(beds) === 1 ? "Bed" : "Beds"}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
+              <img src="/bathroom.svg" alt="" className="h-4 w-4 shrink-0" />
+              {bathrooms} {Number(bathrooms) === 1 ? "Bath" : "Baths"}
+            </span>
+            {hasParking && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#555555] sm:text-xs lg:text-[13px]">
+                <img src="/parking.svg" alt="" className="h-4 w-4 shrink-0" />
+                Parking
+              </span>
+            )}
           </div>
 
-          {/* ── description ─────────────────────────────────────────────────── */}
           <p className="line-clamp-2 text-[11px] leading-relaxed text-[#555555] sm:text-xs md:text-[13px]">
             {description}
           </p>
 
-          {/* ── bottom row: price + actions ─────────────────────────────────── */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="text-sm font-bold text-[#1E5A4F] md:text-[15px] lg:text-base">
               {price}
             </p>
 
             <div className="flex items-center gap-2">
-              {/* verified badge — desktop only (mobile uses overlay above) */}
               {verified && (
-                <span className="hidden items-center gap-1 rounded-md bg-[#117E2526] px-2.5 py-1.5 text-[10px] font-semibold text-[#117E25] sm:inline-flex md:text-[11px] lg:text-xs">
+                <span className="hidden items-center gap-1 rounded-[6px] bg-[#117E2526] px-2.5 py-1.5 text-[10px] font-semibold text-[#117E25] sm:inline-flex md:text-[11px] lg:text-xs">
                   <img src="/verify.svg" alt="" className="h-3 w-3 md:h-3.5 md:w-3.5" />
                   Verified
                 </span>
