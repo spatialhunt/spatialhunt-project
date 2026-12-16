@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     siteName: "SpatialHunt",
     images: [
       {
-        url: "/property-one.svg",
+        url: "/property_seo.jpg",
         width: 1200,
         height: 630,
         alt: "SpatialHunt",
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     title: "SpatialHunt | Find Your Perfect Property",
     description:
       "Find verified properties and connect directly with landlords on SpatialHunt.",
-    images: ["/property-one.svg"],
+    images: ["/property_seo.jpg"],
   },
 };
 
