@@ -53,7 +53,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${manrope.className} min-h-full`}>
-        {/* Amber progress bar shown on every page transition */}
         <NavigationProgress />
         {children}
       </body>
